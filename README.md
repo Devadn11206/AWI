@@ -156,7 +156,23 @@ All four agents were evaluated under **strict seed-locked conditions** across 10
 
 ---
 
-## 6. Training Dynamics & Benchmark Plots
+## 6. Real-Time Simulation & Explainability Studio
+
+### A. Pygame Cyber-Industrial Command Center (Level 4 Simulation)
+Real-time 60 FPS cyber-industrial AMR visualization displaying the 7x7 Fog-of-War perception cone, dynamic moving obstacles, package pickup coordinates, and A* breadcrumb trail overlays:
+
+![Pygame Simulator Level 4](autonomous-warehouse-intelligence/experiments/plots/pygame_simulator_level4.png)
+
+---
+
+### B. Streamlit Synchronized 3-Agent Arena & Explainability Studio
+Live side-by-side seed-locked evaluation of **A\***, **Double DQN**, and **Hybrid A\*+DDQN** running under identical warehouse layouts, dynamic traffic, and real-time $\Delta Q$ relative advantage explainability bars:
+
+![Streamlit 3-Agent Arena](autonomous-warehouse-intelligence/experiments/plots/streamlit_arena_studio.png)
+
+---
+
+## 7. Training Dynamics & Benchmark Plots
 
 ### A. Seed-Locked Multi-Agent Comparison (2,000 Episodes)
 Comprehensive 4-panel evaluation comparing Success Rate, Average Steps, Collisions per Episode, and Mean Reward across all 5 curriculum tiers:
@@ -193,7 +209,7 @@ Policy learning curve demonstrating the limits of tabular state hashing as state
 
 ---
 
-## 7. Quickstart & Usage Commands
+## 8. Quickstart & Usage Commands
 
 ### Installation
 ```bash
@@ -262,12 +278,14 @@ AWI/
 │   │   └── warehouse.py            # Gymnasium WarehouseEnv (FoW, Slip, Dynamic Workers)
 │   ├── experiments/
 │   │   ├── checkpoints/            # Pretrained model weights (*.pt, *.pkl)
-│   │   ├── plots/                  # Benchmark comparison & training curves (*.png)
+│   │   ├── plots/                  # Visualizations, training curves, & UI captures (*.png)
 │   │   │   ├── agent_comparison.png
 │   │   │   ├── ddqn_level2_curve.png
 │   │   │   ├── ddqn_level4_curve.png
+│   │   │   ├── pygame_simulator_level4.png
 │   │   │   ├── qlearning_level1_curve.png
-│   │   │   └── qlearning_level2_curve.png
+│   │   │   ├── qlearning_level2_curve.png
+│   │   │   └── streamlit_arena_studio.png
 │   │   └── results/                # Evaluation logs (benchmark_summary.csv, raw_episodes.csv)
 │   ├── planning/
 │   │   ├── __init__.py
@@ -301,6 +319,6 @@ AWI/
 
 ---
 
-## 9. License & Attribution
+## 10. License & Attribution
 
 This project is open-source under the [MIT License](LICENSE). Developed for autonomous mobile robotics research, real-time reinforcement learning benchmarking, and explainable cyber-physical system design.
