@@ -115,7 +115,7 @@ AWI benchmarks four distinct architectural paradigms:
    - Computes shortest Manhattan path over perceived static geometry.
    - Fast and globally optimal in static environments, but prone to deadlocks or collisions when dynamic workers enter blind intersections.
 2. **Tabular Q-Learning**:
-   - Discretized spatial hash table ($r, c, \text{has\_pkg}, \text{hazard\_flag}$).
+   - Discretized spatial hash table `(r, c, has_package, hazard_flag)`.
    - Low memory footprint, but suffers from state-space explosion and zero out-of-distribution generalization in larger grids.
 3. **Double Deep Q-Network (DDQN)**:
    - Deep Q-Network featuring **LayerNorm**, **Circular Replay Buffer (50k transitions)**, **Target Network Polyak updates**, and **CUDA hardware acceleration**.
