@@ -22,6 +22,8 @@ from environment.warehouse import (
     CELL_DELIVERY,
     CELL_DYNAMIC,
 )
+from environment.fleet_warehouse import MultiAgentWarehouseEnv
+from agents.fleet_coordinator import FleetCoordinator
 from agents.astar_agent import AStarAgent
 from agents.dqn_agent import DDQNAgent
 from agents.hybrid_agent import HybridAgent
@@ -308,10 +310,158 @@ def run_simulator(
     pygame.quit()
 
 
+def run_fleet_simulator(
+    num_robots: int = 3,
+    level: int = 4,
+    fps: int = 10,
+    seed: Optional[int] = 42,
+    cell_size: int = 24,
+) -> None:
+    """
+    Runs multi-AMR warehouse simulation with space-time deconfliction and priority booking.
+    """
+    pygame.init()
+    pygame.font.init()
+
+    font_title = pygame.font.SysFont("Segoe UI", 16, bold=True)
+    font_body = pygame.font.SysFont("Segoe UI", 13)
+    font_badge = pygame.font.SysFont("Segoe UI", 11, bold=True)
+
+    env = MultiAgentWarehouseEnv(num_robots=num_robots, level=level)
+    coordinator = FleetCoordinator(num_robots=num_robots)
+
+    grid_size = env.grid_size
+    grid_px = grid_size * cell_size
+    hud_height = 110
+    win_width = max(grid_px, 620)
+    win_height = grid_px + hud_height
+    grid_offset_x = (win_width - grid_px) // 2
+
+    screen = pygame.display.set_mode((win_width, win_height))
+    pygame.display.set_caption(f"AWI Multi-AMR Fleet Command — {num_robots} AMRs")
+    clock = pygame.time.Clock()
+
+    obs, _ = env.reset(seed=seed)
+    coordinator.plan_fleet(env)
+
+    robot_colors = [
+        (0, 212, 255),    # Cyan
+        (168, 85, 247),   # Violet
+        (16, 185, 129),   # Emerald
+        (250, 204, 21),   # Yellow
+        (244, 63, 94),    # Rose
+    ]
+
+    paused = False
+    running = True
+
+    while running:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            elif event.type == pygame.KEYDOWN:
+                if event.key in (pygame.K_ESCAPE, pygame.K_q):
+                    running = False
+                elif event.key == pygame.K_SPACE:
+                    paused = not paused
+                elif event.key == pygame.K_r:
+                    obs, _ = env.reset(seed=seed)
+                    coordinator.plan_fleet(env)
+
+        if not paused:
+            actions = coordinator.select_actions(env, obs)
+            obs, rewards, term, trunc, info = env.step(actions)
+            if all(trunc.values()):
+                paused = True
+
+        screen.fill(COLOR_BG)
+
+        # 1. Draw Grid Tiles and Shelves
+        for r in range(grid_size):
+            for c in range(grid_size):
+                x = grid_offset_x + c * cell_size
+                y = r * cell_size
+                rect = pygame.Rect(x, y, cell_size, cell_size)
+                pygame.draw.rect(screen, COLOR_FLOOR, rect)
+                pygame.draw.rect(screen, COLOR_GRID_LINE, rect, 1)
+                if env.static_grid[r, c] == CELL_WALL:
+                    shelf_rect = pygame.Rect(x + 2, y + 2, cell_size - 4, cell_size - 4)
+                    pygame.draw.rect(screen, COLOR_SHELF, shelf_rect, border_radius=3)
+
+        # 2. Draw Fleet Waypoint Paths, Packages, Deliveries, and Robots
+        for r_idx, rob in enumerate(env.robots):
+            c_rgb = robot_colors[r_idx % len(robot_colors)]
+
+            # Waypoints path
+            if r_idx in coordinator.robot_paths and coordinator.robot_paths[r_idx]:
+                for step_r, step_c in coordinator.robot_paths[r_idx]:
+                    cx = grid_offset_x + step_c * cell_size + cell_size // 2
+                    cy = step_r * cell_size + cell_size // 2
+                    pygame.draw.circle(screen, c_rgb, (cx, cy), max(2, cell_size // 7))
+
+            # Package
+            if not rob.has_package and rob.assigned_pkg_id is not None:
+                pkg = next((t for t in env.tasks if t.task_id == rob.assigned_pkg_id), None)
+                if pkg is not None:
+                    pr, pc = pkg.pickup_pos
+                    px = grid_offset_x + pc * cell_size + cell_size // 2
+                    py = pr * cell_size + cell_size // 2
+                    pygame.draw.circle(screen, c_rgb, (px, py), max(4, cell_size // 3))
+                    p_badge = font_badge.render(f"P{r_idx}", True, (0, 0, 0))
+                    screen.blit(p_badge, p_badge.get_rect(center=(px, py)))
+
+            # Delivery
+            dr, dc = rob.delivery_pos
+            dx = grid_offset_x + dc * cell_size + 2
+            dy = dr * cell_size + 2
+            d_rect = pygame.Rect(dx, dy, cell_size - 4, cell_size - 4)
+            pygame.draw.rect(screen, c_rgb, d_rect, border_radius=4)
+            d_badge = font_badge.render(f"D{r_idx}", True, (0, 0, 0))
+            screen.blit(d_badge, d_badge.get_rect(center=d_rect.center))
+
+            # Robot
+            rr, rc = rob.pos
+            rx = grid_offset_x + rc * cell_size + cell_size // 2
+            ry = rr * cell_size + cell_size // 2
+            pygame.draw.circle(screen, c_rgb, (rx, ry), max(5, cell_size // 2 - 2))
+            tag = f"R{r_idx}"
+            r_badge = font_badge.render(tag, True, (0, 0, 0))
+            screen.blit(r_badge, r_badge.get_rect(center=(rx, ry)))
+
+        # 3. Dynamic Obstacles
+        for dyn in env.dynamic_obstacles:
+            orow, ocol = dyn.pos
+            ox = grid_offset_x + ocol * cell_size + cell_size // 2
+            oy = orow * cell_size + cell_size // 2
+            pygame.draw.circle(screen, COLOR_DYNAMIC, (ox, oy), max(4, cell_size // 3))
+
+        # 4. HUD
+        hud_rect = pygame.Rect(0, grid_px, win_width, hud_height)
+        pygame.draw.rect(screen, COLOR_HUD_BG, hud_rect)
+        pygame.draw.line(screen, COLOR_GRID_LINE, (0, grid_px), (win_width, grid_px), 2)
+
+        t_title = font_title.render(f"AWI Multi-AMR Fleet ({num_robots} Coordinated Robots)", True, COLOR_TEXT_PRIMARY)
+        screen.blit(t_title, (16, grid_px + 8))
+
+        stats = f"Step: {env.step_count}/{env.max_steps} | Deliveries: {env.total_deliveries} | Inter-AMR Collisions: {env.total_inter_robot_collisions}"
+        t_stats = font_body.render(stats, True, COLOR_TEXT_ACCENT)
+        screen.blit(t_stats, (16, grid_px + 36))
+
+        controls = "Controls: [SPACE] Pause/Resume  |  [R] Reset  |  [Q/ESC] Quit"
+        t_ctrl = font_badge.render(controls, True, COLOR_TEXT_SECONDARY)
+        screen.blit(t_ctrl, (16, grid_px + 74))
+
+        pygame.display.flip()
+        clock.tick(fps)
+
+    pygame.quit()
+
+
 def main():
     parser = argparse.ArgumentParser(description="AWI Pygame Warehouse Simulator")
     parser.add_argument("--level", type=int, default=4, choices=[1, 2, 3, 4, 5], help="Curriculum level (1-5)")
     parser.add_argument("--agent", type=str, default="astar", choices=["astar", "dqn", "hybrid"], help="Agent type: 'astar', 'dqn', or 'hybrid'")
+    parser.add_argument("--fleet", type=int, default=0, help="Number of synchronized AMRs to run in fleet mode (e.g. 3 or 4)")
     parser.add_argument("--checkpoint", type=str, default=None, help="Path to model weights checkpoint")
     parser.add_argument("--epsilon", type=float, default=0.05, help="Epsilon exploration rate for DDQN agent")
     parser.add_argument("--fps", type=int, default=10, help="Frames per second")
@@ -320,16 +470,25 @@ def main():
     parser.add_argument("--cell-size", type=int, default=24, help="Grid tile pixel dimension")
     args = parser.parse_args()
 
-    run_simulator(
-        level=args.level,
-        fps=args.fps,
-        seed=args.seed,
-        episodes=args.episodes,
-        cell_size=args.cell_size,
-        agent_type=args.agent,
-        checkpoint=args.checkpoint,
-        epsilon=args.epsilon,
-    )
+    if args.fleet > 0:
+        run_fleet_simulator(
+            num_robots=args.fleet,
+            level=args.level,
+            fps=args.fps,
+            seed=args.seed or 42,
+            cell_size=args.cell_size,
+        )
+    else:
+        run_simulator(
+            level=args.level,
+            fps=args.fps,
+            seed=args.seed,
+            episodes=args.episodes,
+            cell_size=args.cell_size,
+            agent_type=args.agent,
+            checkpoint=args.checkpoint,
+            epsilon=args.epsilon,
+        )
 
 
 if __name__ == "__main__":

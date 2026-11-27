@@ -30,6 +30,8 @@ from environment.warehouse import (
 from agents.astar_agent import AStarAgent
 from agents.dqn_agent import DDQNAgent
 from agents.hybrid_agent import HybridAgent
+from environment.fleet_warehouse import MultiAgentWarehouseEnv
+from agents.fleet_coordinator import FleetCoordinator
 from planning.astar import astar_search
 from training.config import CHECKPOINT_DIR, PLOT_DIR
 
@@ -334,6 +336,134 @@ def render_warehouse_grid(env: WarehouseEnv, trajectory: List[Tuple[int, int]], 
     return fig
 
 
+def render_fleet_grid(env: MultiAgentWarehouseEnv, paths: Dict[int, List[Tuple[int, int]]]) -> go.Figure:
+    """
+    Renders multi-AMR warehouse fleet with distinct color-coded robots and paths:
+    Robot 0: Electric Cyan (#00d4ff)
+    Robot 1: Vivid Violet (#a855f7)
+    Robot 2: Radiant Emerald (#10b981)
+    Robot 3: Amber Gold (#facc15)
+    Robot 4: Bright Rose (#f43f5e)
+    """
+    grid_size = env.grid_size
+    fig = go.Figure()
+
+    robot_colors = ["#00d4ff", "#a855f7", "#10b981", "#facc15", "#f43f5e"]
+
+    # 1. Base grid floor heatmap
+    grid_display = np.where(env.static_grid == CELL_WALL, 1.0, 0.0)
+    fig.add_trace(
+        go.Heatmap(
+            z=grid_display,
+            x=list(range(grid_size)),
+            y=list(range(grid_size)),
+            colorscale=[
+                [0.0, "#162032"],
+                [0.5, "#162032"],
+                [0.5001, "#475569"],
+                [1.0, "#475569"],
+            ],
+            showscale=False,
+            hoverinfo="none",
+            xgap=1.5,
+            ygap=1.5,
+        )
+    )
+
+    # 2. Render each robot's path, package, delivery station, and robot marker
+    for r_idx, rob in enumerate(env.robots):
+        color = robot_colors[r_idx % len(robot_colors)]
+
+        # Path Trail
+        if r_idx in paths and paths[r_idx]:
+            p_r, p_c = zip(*paths[r_idx])
+            fig.add_trace(
+                go.Scatter(
+                    x=p_c,
+                    y=p_r,
+                    mode="lines",
+                    line=dict(color=color, width=2, dash="dot"),
+                    hoverinfo="none",
+                    name=f"Path AMR-{r_idx}",
+                )
+            )
+
+        # Package (if not picked up)
+        if not rob.has_package and rob.assigned_pkg_id is not None:
+            pkg = next((t for t in env.tasks if t.task_id == rob.assigned_pkg_id), None)
+            if pkg is not None:
+                pr, pc = pkg.pickup_pos
+                fig.add_trace(
+                    go.Scatter(
+                        x=[pc],
+                        y=[pr],
+                        mode="markers+text",
+                        text=[f"P{r_idx}"],
+                        textposition="middle center",
+                        textfont=dict(color="#0b0f17", size=8, family="Segoe UI"),
+                        marker=dict(symbol="diamond", size=16, color=color, line=dict(width=1.5, color="#ffffff")),
+                        name=f"PKG-{r_idx}",
+                    )
+                )
+
+        # Delivery Station
+        dr, dc = rob.delivery_pos
+        fig.add_trace(
+            go.Scatter(
+                x=[dc],
+                y=[dr],
+                mode="markers+text",
+                text=[f"D{r_idx}"],
+                textposition="middle center",
+                textfont=dict(color="#ffffff", size=8, family="Segoe UI"),
+                marker=dict(symbol="square", size=16, color=color, line=dict(width=1.5, color="#ffffff")),
+                name=f"DEL-{r_idx}",
+            )
+        )
+
+        # AMR Robot marker
+        rr, rc = rob.pos
+        tag = f"R{r_idx}-P" if rob.has_package else f"R{r_idx}"
+        fig.add_trace(
+            go.Scatter(
+                x=[rc],
+                y=[rr],
+                mode="markers+text",
+                text=[tag],
+                textposition="middle center",
+                textfont=dict(color="#0b0f17" if not rob.has_package else "#ffffff", size=9, family="Segoe UI"),
+                marker=dict(symbol="circle", size=22, color=color, line=dict(width=2, color="#ffffff")),
+                name=f"AMR-{r_idx}",
+            )
+        )
+
+    # 3. Dynamic Moving Workers
+    for dyn in env.dynamic_obstacles:
+        d_r, d_c = dyn.pos
+        fig.add_trace(
+            go.Scatter(
+                x=[d_c],
+                y=[d_r],
+                mode="markers",
+                marker=dict(symbol="circle", size=13, color="#ef4444", line=dict(width=1.5, color="#ffffff")),
+                name="Worker",
+                hovertext=f"Worker @ ({d_r}, {d_c})",
+            )
+        )
+
+    fig.update_layout(
+        title=dict(text=f"Multi-AMR Fleet Operations ({len(env.robots)} Synchronized Robots)", font=dict(size=14, color="#e2e8f0", family="Segoe UI")),
+        xaxis=dict(range=[-0.5, grid_size - 0.5], showgrid=False, zeroline=False, visible=False),
+        yaxis=dict(range=[-0.5, grid_size - 0.5], autorange="reversed", showgrid=False, zeroline=False, visible=False, scaleanchor="x"),
+        plot_bgcolor="#0b0f17",
+        paper_bgcolor="#0b0f17",
+        margin=dict(l=6, r=6, t=28, b=6),
+        showlegend=False,
+        height=540,
+    )
+    return fig
+
+
 def render_q_values_chart(q_values: np.ndarray) -> go.Figure:
     """
     Renders Relative Advantage Q-Value Bars (Delta Q).
@@ -481,8 +611,9 @@ arena = st.session_state.arena
 # ---------------------------------------------------------
 # Main Application Tabs
 # ---------------------------------------------------------
-tab1, tab2, tab3 = st.tabs([
+tab1, tab2, tab3, tab4 = st.tabs([
     "⚔️ Seed-Locked 3-Agent Arena",
+    "🚚 Multi-AMR Fleet Operations",
     "📊 Benchmark & Convergence Explorer",
     "📐 System Architecture & Technical MDP",
 ])
@@ -616,9 +747,107 @@ with tab1:
 
 
 # =========================================================
-# TAB 2: Benchmark & Convergence Explorer
+# TAB 2: Multi-AMR Fleet Operations
 # =========================================================
 with tab2:
+    st.markdown("### Multi-AMR Fleet Operations & Space-Time Deconfliction")
+    st.caption("Decentralized coordinated routing with Reservation Table booking to eliminate vertex collisions and head-on edge swaps.")
+
+    # Fleet State Management
+    if "fleet_env" not in st.session_state or st.session_state.fleet_env.level != selected_level:
+        num_fleet_amrs = 3
+        st.session_state.fleet_env = MultiAgentWarehouseEnv(num_robots=num_fleet_amrs, level=selected_level)
+        st.session_state.fleet_obs, _ = st.session_state.fleet_env.reset(seed=selected_seed)
+        st.session_state.fleet_coordinator = FleetCoordinator(num_robots=num_fleet_amrs)
+        st.session_state.fleet_coordinator.plan_fleet(st.session_state.fleet_env)
+        st.session_state.fleet_playing = False
+
+    fleet_env = st.session_state.fleet_env
+    fleet_coordinator = st.session_state.fleet_coordinator
+    fleet_obs = st.session_state.fleet_obs
+
+    # Fleet Controls
+    fl_col1, fl_col2, fl_col3 = st.columns([2, 2, 4])
+    with fl_col1:
+        if st.session_state.get("fleet_playing", False):
+            if st.button("⏸ Pause Fleet", key="btn_pause_fleet", use_container_width=True):
+                st.session_state.fleet_playing = False
+                st.rerun()
+        else:
+            if st.button("▶ Auto-Run Fleet", key="btn_play_fleet", use_container_width=True):
+                st.session_state.fleet_playing = True
+                st.rerun()
+
+    with fl_col2:
+        if st.button("⏭ Fleet Step (+1)", key="btn_step_fleet", use_container_width=True):
+            st.session_state.fleet_playing = False
+            actions = fleet_coordinator.select_actions(fleet_env, fleet_obs)
+            next_obs, rewards, term, trunc, info = fleet_env.step(actions)
+            st.session_state.fleet_obs = next_obs
+            st.rerun()
+
+    with fl_col3:
+        if st.button("🔄 Reset Fleet Arena", key="btn_reset_fleet", use_container_width=True):
+            st.session_state.fleet_playing = False
+            st.session_state.fleet_obs, _ = fleet_env.reset(seed=selected_seed)
+            fleet_coordinator.plan_fleet(fleet_env)
+            st.rerun()
+
+    # Fleet Telemetry Cards
+    amr_cols = st.columns(len(fleet_env.robots))
+    robot_colors = ["#00d4ff", "#a855f7", "#10b981", "#facc15", "#f43f5e"]
+    for idx, rob in enumerate(fleet_env.robots):
+        color = robot_colors[idx % len(robot_colors)]
+        with amr_cols[idx]:
+            status_text = "DELIVERING PKG" if rob.has_package else "SEEKING PKG"
+            st.markdown(
+                f"""
+                <div style="padding:10px 14px; background:#111827; border-radius:8px; border:1px solid {color}44; margin-bottom:8px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <b style="color:{color}; font-size:13px;">AMR-{idx}</b>
+                        <span style="font-size:10px; color:#e2e8f0; background:{color}33; padding:2px 8px; border-radius:10px;">{status_text}</span>
+                    </div>
+                    <div style="font-size:11px; color:#94a3b8; margin-top:6px;">
+                        Pos: <code style="color:#ffffff;">{rob.pos}</code> | Goal: <code style="color:#ffffff;">{rob.target_pos}</code>
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+    # Render Multi-AMR Arena
+    fig_fleet = render_fleet_grid(fleet_env, fleet_coordinator.robot_paths)
+    st.plotly_chart(fig_fleet, use_container_width=True, key="fig_fleet_arena")
+
+    # Fleet Stats Bar
+    st.markdown(
+        f"""
+        <div style="display:flex; justify-content:space-around; background:#111827; padding:12px; border-radius:8px; border:1px solid #283548; font-size:12px;">
+            <span>⏱ <b>Fleet Step:</b> <code style="color:#00d4ff;">{fleet_env.step_count} / {fleet_env.max_steps}</code></span>
+            <span>📦 <b>Completed Deliveries:</b> <code style="color:#10b981;">{fleet_env.total_fleet_deliveries}</code></span>
+            <span>💥 <b>Inter-Robot Collisions:</b> <code style="color:#f43f5e;">{fleet_env.total_inter_robot_collisions}</code></span>
+            <span>⚡ <b>Dynamic Worker Impacts:</b> <code style="color:#f59e0b;">{fleet_env.total_obstacle_collisions}</code></span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # Fleet Auto-Play Loop
+    if st.session_state.get("fleet_playing", False):
+        actions = fleet_coordinator.select_actions(fleet_env, fleet_obs)
+        next_obs, rewards, term, trunc, info = fleet_env.step(actions)
+        st.session_state.fleet_obs = next_obs
+        if all(trunc.values()):
+            st.session_state.fleet_playing = False
+            st.toast("Fleet simulation reached maximum horizon!", icon="🏁")
+        time.sleep(1.0 / max(1, fps))
+        st.rerun()
+
+
+# =========================================================
+# TAB 3: Benchmark & Convergence Explorer
+# =========================================================
+with tab3:
     st.markdown("### Quantitative Benchmarking Across 2,000 Seed-Locked Episodes")
     st.caption("Data source: `experiments/results/benchmark_summary.csv` (100 seed-locked episodes per level per agent)")
 
@@ -726,9 +955,9 @@ with tab2:
 
 
 # =========================================================
-# TAB 3: System Architecture & Technical MDP Reference
+# TAB 4: System Architecture & Technical MDP Reference
 # =========================================================
-with tab3:
+with tab4:
     st.markdown("### System Architecture & Technical Specifications")
 
     st.markdown(

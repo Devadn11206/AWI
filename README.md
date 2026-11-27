@@ -2,6 +2,7 @@
 
 > **LLM-Free Autonomous Mobile Robot (AMR) Navigation using Classical Search, Tabular Q-Learning, Double DQN, and Predictive Hybrid Arbitration**
 
+[![CI Pipeline](https://github.com/Devadn11206/AWI/actions/workflows/ci.yml/badge.svg)](https://github.com/Devadn11206/AWI/actions)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch CUDA](https://img.shields.io/badge/PyTorch-CUDA%20Accelerated-EE4C2C.svg)](https://pytorch.org/)
 [![Gymnasium](https://img.shields.io/badge/Gymnasium-v1.0.0-darkgreen.svg)](https://gymnasium.farama.org/)
@@ -243,17 +244,20 @@ python training/evaluate.py --levels 1 2 3 4 5 --episodes 100 --base-seed 1000
 ```
 
 ### Launch Interactive Pygame Command Center
-Experience the live 60 FPS cyber-industrial AMR simulator with breadcrumb path trails and FoW sensor cones:
+Experience the live 60 FPS cyber-industrial AMR simulator with breadcrumb path trails, FoW sensor cones, and synchronized multi-AMR fleet routing:
 ```bash
-# Level 4 with Hybrid A* + DDQN policy
+# Single AMR: Level 4 with Hybrid A* + DDQN policy
 python visualization/pygame_simulator.py --level 4 --agent hybrid --fps 10
 
-# Level 5 with Double DQN policy
+# Multi-AMR Fleet Mode: 4 synchronized robots with Space-Time Reservation A*
+python visualization/pygame_simulator.py --level 4 --fleet 4 --fps 10
+
+# Single AMR: Level 5 with Double DQN policy
 python visualization/pygame_simulator.py --level 5 --agent dqn --fps 15
 ```
 
-### Launch Streamlit Explainability Studio
-Launch the browser-based multi-agent ablation studio featuring side-by-side synchronized evaluation, dynamic Q-value advantage bars, and live playback controls:
+### Launch Streamlit Explainability & Fleet Studio
+Launch the browser-based multi-agent ablation studio featuring side-by-side synchronized evaluation, multi-AMR fleet operations, dynamic Q-value advantage bars, and live playback controls:
 ```bash
 streamlit run visualization/dashboard.py
 ```
