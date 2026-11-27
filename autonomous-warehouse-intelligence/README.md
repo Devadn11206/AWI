@@ -159,14 +159,21 @@ All four agents were evaluated under **strict seed-locked conditions** across 10
 
 ## 6. Real-Time Simulation & Explainability Studio
 
-### A. Pygame Cyber-Industrial Command Center (Level 4 Simulation)
+### A. Pygame Cyber-Industrial Command Center (Level 4 Single AMR)
 Real-time 60 FPS cyber-industrial AMR visualization displaying the 7x7 Fog-of-War perception cone, dynamic moving obstacles, package pickup coordinates, and A* breadcrumb trail overlays:
 
 ![Pygame Simulator Level 4](autonomous-warehouse-intelligence/experiments/plots/pygame_simulator_level4.png)
 
 ---
 
-### B. Streamlit Synchronized 3-Agent Arena & Explainability Studio
+### B. Pygame Multi-AMR Coordinated Fleet Simulation (4 Coordinated AMRs)
+Synchronized multi-robot fleet dispatch showing Space-Time 3D reservation trails (`R0` Cyan, `R1` Violet, `R2` Emerald, `R3` Gold) negotiating narrow corridor intersections, continuous package mission queues (`P0..P3` to `D0..D3`), and dynamic worker deconfliction:
+
+![Pygame Fleet Simulation](autonomous-warehouse-intelligence/experiments/plots/pygame_fleet_simulation.png)
+
+---
+
+### C. Streamlit Synchronized 3-Agent Arena & Explainability Studio
 Live side-by-side seed-locked evaluation of **A\***, **Double DQN**, and **Hybrid A\*+DDQN** running under identical warehouse layouts, dynamic traffic, and real-time $\Delta Q$ relative advantage explainability bars:
 
 ![Streamlit 3-Agent Arena](autonomous-warehouse-intelligence/experiments/plots/streamlit_arena_studio.png)
@@ -286,6 +293,7 @@ AWI/
 │   │   │   ├── agent_comparison.png
 │   │   │   ├── ddqn_level2_curve.png
 │   │   │   ├── ddqn_level4_curve.png
+│   │   │   ├── pygame_fleet_simulation.png
 │   │   │   ├── pygame_simulator_level4.png
 │   │   │   ├── qlearning_level1_curve.png
 │   │   │   ├── qlearning_level2_curve.png
