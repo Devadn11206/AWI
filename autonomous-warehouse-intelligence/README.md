@@ -129,7 +129,7 @@ AWI benchmarks four distinct architectural paradigms:
 
 ## 5. Quantitative Benchmark Results
 
-All four agents were evaluated under **strict seed-locked conditions** across 100 evaluation episodes per curriculum level (2,000 total episodes). Every metric below is extracted directly from the verified evaluation artifact [`experiments/results/benchmark_summary.csv`](experiments/results/benchmark_summary.csv):
+All four agents were evaluated under **strict seed-locked conditions** across 100 evaluation episodes per curriculum level (2,000 total episodes). Every metric below is extracted directly from the verified evaluation artifact [`experiments/results/benchmark_summary.csv`](autonomous-warehouse-intelligence/experiments/results/benchmark_summary.csv):
 
 | Level | Grid Size | Dynamic Workers | Agent Policy | Success Rate (%) | Avg Steps (Success) | Avg Collisions | Avg Return | Latency (ms/step) |
 | :---: | :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -154,23 +154,52 @@ All four agents were evaluated under **strict seed-locked conditions** across 10
 | 5 | $30 \times 30$ | 8 Workers | **Double DQN** | 26.0% | 110.3 | 7.82 | -297.02 | 1.21 ms |
 | 5 | $30 \times 30$ | 8 Workers | **Hybrid (A\* + DDQN)** | **97.0%** | 56.1 | 0.60 | +121.81 | 0.64 ms |
 
-### Benchmark Visualization
-![Agent Benchmark Comparison](experiments/plots/agent_comparison.png)
+---
 
-### Key Takeaways:
-1. **Hybrid Robustness**: The Hybrid A*+DDQN agent maintains **96–100% success across all 5 levels**, combining the shortest path efficiency of A* with the neural reactive evasion of DDQN.
-2. **Sub-Millisecond Inference**: Hybrid decision latency stays between **0.12 ms and 0.67 ms/step**, easily satisfying real-time robotic requirements (> 1,000 Hz control loop capability).
-3. **Curriculum Scaling Failure in Pure Tabular Q-Learning**: Tabular methods drop from 88% (Level 1) to 27% (Level 5) due to state sparsity, suffering over 40 collisions per episode in dense traffic.
+## 6. Training Dynamics & Benchmark Plots
+
+### A. Seed-Locked Multi-Agent Comparison (2,000 Episodes)
+Comprehensive 4-panel evaluation comparing Success Rate, Average Steps, Collisions per Episode, and Mean Reward across all 5 curriculum tiers:
+
+![Agent Comparison](autonomous-warehouse-intelligence/experiments/plots/agent_comparison.png)
 
 ---
 
-## 6. Quickstart & Usage Commands
+### B. Double DQN Training Convergence Curves
+
+#### Level 2 ($15 \times 15$ Static Obstacles)
+Trained for 1,000 episodes with LayerNorm and circular experience replay. Achieving an **87% rolling delivery success rate** with stable TD loss convergence:
+
+![Double DQN Level 2 Curve](autonomous-warehouse-intelligence/experiments/plots/ddqn_level2_curve.png)
+
+#### Level 4 ($20 \times 20$ Multi-Aisle with 4 Dynamic Patrolling Workers)
+Warm-started curriculum training under moving worker interference, dynamic Fog-of-War perception, and active collision avoidance:
+
+![Double DQN Level 4 Curve](autonomous-warehouse-intelligence/experiments/plots/ddqn_level4_curve.png)
+
+---
+
+### C. Tabular Q-Learning Training Curves
+
+#### Level 1 ($10 \times 10$ Grid)
+Rapid spatial policy convergence achieving over 90% success within 300 episodes:
+
+![Q-Learning Level 1 Curve](autonomous-warehouse-intelligence/experiments/plots/qlearning_level1_curve.png)
+
+#### Level 2 ($15 \times 15$ Grid)
+Policy learning curve demonstrating the limits of tabular state hashing as state-space complexity expands:
+
+![Q-Learning Level 2 Curve](autonomous-warehouse-intelligence/experiments/plots/qlearning_level2_curve.png)
+
+---
+
+## 7. Quickstart & Usage Commands
 
 ### Installation
 ```bash
 # Clone the repository
-git clone https://github.com/<USERNAME>/autonomous-warehouse-intelligence.git
-cd autonomous-warehouse-intelligence
+git clone https://github.com/Devadn11206/AWI.git
+cd AWI/autonomous-warehouse-intelligence
 
 # Install dependencies
 pip install -r requirements.txt
@@ -178,7 +207,7 @@ pip install -r requirements.txt
 
 ### Run Verification & Unit Tests
 ```bash
-# Execute the full pytest test suite
+# Execute the full pytest test suite across all modules
 python -m pytest -v tests/
 ```
 
@@ -215,52 +244,63 @@ streamlit run visualization/dashboard.py
 
 ---
 
-## 7. Repository Structure
+## 8. Repository Structure
 
 ```
-autonomous-warehouse-intelligence/
-├── agents/
-│   ├── __init__.py
-│   ├── astar_agent.py          # Classical A* heuristic search agent
-│   ├── dqn_agent.py            # Deep Q-Network & Double DQN with LayerNorm
-│   ├── hybrid_agent.py         # Predictive A* + DDQN path-intersection arbitration
-│   └── qlearning_agent.py      # Tabular Q-learning with spatial hashing
-├── environment/
-│   ├── __init__.py
-│   └── warehouse.py            # Gymnasium WarehouseEnv (FoW, Slip, Dynamic Workers)
-├── experiments/
-│   ├── checkpoints/            # Pretrained model weights (*.pt, *.pkl)
-│   ├── plots/                  # Benchmark comparison plots (*.png)
-│   └── results/                # Evaluation logs (benchmark_summary.csv, raw_episodes.csv)
-├── planning/
-│   ├── __init__.py
-│   └── astar.py                # Grid A* search implementation
-├── tests/
-│   ├── test_astar.py           # A* unit tests
-│   ├── test_dashboard.py       # Streamlit helper & Plotly rendering tests
-│   ├── test_dqn.py             # DDQN architecture & tensor tests
-│   ├── test_evaluate.py        # Seed-locked benchmark evaluation tests
-│   ├── test_hybrid.py          # Predictive arbitration logic tests
-│   ├── test_qlearning.py       # Tabular Q-learning tests
-│   └── test_warehouse.py       # Environment dynamics, FoW & slip tests
-├── training/
-│   ├── __init__.py
-│   ├── config.py               # Hyperparameters and arbitration constants
-│   ├── evaluate.py             # Evaluation engine & comparison plotter
-│   ├── train_dqn.py            # PyTorch DDQN training pipeline
-│   └── train_qlearning.py      # Tabular Q-learning training loop
-├── visualization/
-│   ├── __init__.py
-│   ├── dashboard.py            # Streamlit multi-agent explainability studio
-│   └── pygame_simulator.py     # Live 2D Pygame robotic simulation
-├── .gitignore                  # Git exclude rules for cache/environments
-├── LICENSE                     # MIT License
-├── README.md                   # System documentation & benchmark report
-└── requirements.txt            # Python dependencies
+AWI/
+├── autonomous-warehouse-intelligence/
+│   ├── agents/
+│   │   ├── __init__.py
+│   │   ├── astar_agent.py          # Classical A* heuristic search agent
+│   │   ├── dqn_agent.py            # Deep Q-Network & Double DQN with LayerNorm
+│   │   ├── fleet_coordinator.py    # Multi-AMR space-time conflict resolution
+│   │   ├── hybrid_agent.py         # Predictive A* + DDQN path-intersection arbitration
+│   │   └── qlearning_agent.py      # Tabular Q-learning with spatial hashing
+│   ├── environment/
+│   │   ├── __init__.py
+│   │   ├── fleet_warehouse.py      # Multi-AMR synchronized fleet environment
+│   │   └── warehouse.py            # Gymnasium WarehouseEnv (FoW, Slip, Dynamic Workers)
+│   ├── experiments/
+│   │   ├── checkpoints/            # Pretrained model weights (*.pt, *.pkl)
+│   │   ├── plots/                  # Benchmark comparison & training curves (*.png)
+│   │   │   ├── agent_comparison.png
+│   │   │   ├── ddqn_level2_curve.png
+│   │   │   ├── ddqn_level4_curve.png
+│   │   │   ├── qlearning_level1_curve.png
+│   │   │   └── qlearning_level2_curve.png
+│   │   └── results/                # Evaluation logs (benchmark_summary.csv, raw_episodes.csv)
+│   ├── planning/
+│   │   ├── __init__.py
+│   │   ├── astar.py                # Grid A* search implementation
+│   │   └── reservation_astar.py    # Space-Time 3D reservation A* planner
+│   ├── tests/
+│   │   ├── test_astar.py           # A* unit tests
+│   │   ├── test_dashboard.py       # Streamlit helper & Plotly rendering tests
+│   │   ├── test_dqn.py             # DDQN architecture & tensor tests
+│   │   ├── test_evaluate.py        # Seed-locked benchmark evaluation tests
+│   │   ├── test_fleet.py           # Multi-AMR space-time fleet tests
+│   │   ├── test_hybrid.py          # Predictive arbitration logic tests
+│   │   ├── test_qlearning.py       # Tabular Q-learning tests
+│   │   └── test_warehouse.py       # Environment dynamics, FoW & slip tests
+│   ├── training/
+│   │   ├── __init__.py
+│   │   ├── config.py               # Hyperparameters and arbitration constants
+│   │   ├── evaluate.py             # Evaluation engine & comparison plotter
+│   │   ├── train_dqn.py            # PyTorch DDQN training pipeline
+│   │   └── train_qlearning.py      # Tabular Q-learning training loop
+│   ├── visualization/
+│   │   ├── __init__.py
+│   │   ├── dashboard.py            # Streamlit multi-agent explainability studio
+│   │   └── pygame_simulator.py     # Live 2D Pygame robotic simulation
+│   ├── .gitignore                  # Git exclude rules for cache/environments
+│   ├── README.md                   # System documentation & benchmark report
+│   └── requirements.txt            # Python dependencies
+├── .gitignore                      # Root git ignore rules
+└── README.md                       # Root documentation
 ```
 
 ---
 
-## 8. License & Attribution
+## 9. License & Attribution
 
 This project is open-source under the [MIT License](LICENSE). Developed for autonomous mobile robotics research, real-time reinforcement learning benchmarking, and explainable cyber-physical system design.
