@@ -443,7 +443,7 @@ def run_fleet_simulator(
         t_title = font_title.render(f"AWI Multi-AMR Fleet ({num_robots} Coordinated Robots)", True, COLOR_TEXT_PRIMARY)
         screen.blit(t_title, (16, grid_px + 8))
 
-        stats = f"Step: {env.step_count}/{env.max_steps} | Deliveries: {env.total_deliveries} | Inter-AMR Collisions: {env.total_inter_robot_collisions}"
+        stats = f"Step: {env.step_count}/{env.max_steps} | Deliveries: {env.total_fleet_deliveries} | Inter-AMR Collisions: {env.total_inter_robot_collisions}"
         t_stats = font_body.render(stats, True, COLOR_TEXT_ACCENT)
         screen.blit(t_stats, (16, grid_px + 36))
 
